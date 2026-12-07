@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Anime Reels</title>
+<style>
+:root {
+  --bg: #0a0a15;
+  --accent: #ff79c6;
+  --accent2: #bd93f9;
+  --text: #eee;
+  --muted: #888;
+  --like: #ff4d6d;
+  --save: #ffd60a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  overscroll-behavior: none;
+}
+.feed {
+  height: 100vh; height: 100dvh;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.feed::-webkit-scrollbar { display: none; }
+
+.slide {
+  height: 100vh; height: 100dvh; width: 100vw;
+  scroll-snap-align: start; scroll-snap-stop: always;
+  position: relative; display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #1a1a35 0%, #08080f 80%);
+  contain: layout paint;
+}
+.media {
+  max-width: 100%; max-height: 100%; object-fit: contain;
+  display: block; user-select: none; -webkit-user-drag: none;
+  opacity: 0; transition: opacity 0.35s ease;
+}
+.media.loaded { opacity: 1; }
+
+.halo {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(0,0,0,0.55) 100%);
+  pointer-events: none; z-index: 1;
+}
+.top-bar {
+  position: absolute; top: 0; left: 0; right: 0;
+  padding: 16px 18px;
+  display: flex; justify-content: space-between; align-items: center;
+  z-index: 3;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+}
+.badge {
+  background: rgba(255,121,198,0.15);
+  border: 1px solid rgba(255,121,198,0.4);
+  color: var(--accent);
+  padding: 6px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.stats {
+  display: flex; gap: 12px; font-size: 12px; color: var(--muted);
+  background: rgba(0,0,0,0.5); padding: 6px 12px; border-radius: 999px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.stats span { display: inline-flex; align-items: center; gap: 4px; }
+
+.actions {
+  position: absolute; right: 14px; bottom: 110px;
+  display: flex; flex-direction: column; gap: 16px; z-index: 4;
+}
+.act {
+  width: 54px; height: 54px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(15, 15, 30, 0.7);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  color: var(--text); font-size: 22px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.15s ease, background 0.2s, border-color 0.2s;
+}
+.act:hover { background: rgba(40, 40, 70, 0.9); transform: scale(1.08); }
+.act:active { transform: scale(0.92); }
+.act.liked { color: var(--like); background: rgba(255, 77, 109, 0.22); border-color: rgba(255,77,109,0.6); }
+.act.saved { color: var(--save); background: rgba(255, 214, 10, 0.18); border-color: rgba(255,214,10,0.6); }
+.act.pop { animation: pop 0.35s ease; }
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.4); }
+  100% { transform: scale(1); }
+}
+
+.meta {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: 40px 20px 24px;
+  background: linear-gradient(to top, rgba(0,0,0,0.85), transparent);
+  z-index: 3;
+}
+.meta .title { font-size: 20px; font-weight: 700; text-transform: capitalize; }
+.meta .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.meta .credit { font-size: 11px; color: var(--accent2); margin-top: 6px; letter-spacing: 0.4px; }
+
+.loading-slide {
+  flex-direction: column; gap: 14px;
+  color: var(--muted); font-size: 14px;
+}
+.spinner {
+  width: 44px; height: 44px;
+  border: 3px solid rgba(255,255,255,0.1);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.toast {
+  position: fixed; bottom: 30px; left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: rgba(20, 20, 40, 0.95);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: var(--text);
+  padding: 12px 22px; border-radius: 999px;
+  font-size: 14px; font-weight: 500;
+  z-index: 100; opacity: 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  pointer-events: none; white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+.hint {
+  position: fixed; bottom: 86px; left: 18px;
+  font-size: 11px; color: var(--muted);
+  z-index: 5; pointer-events: none;
+  opacity: 0.7; line-height: 1.6;
+  direction: rtl;
+}
+
+.empty {
+  text-align: center; color: var(--muted);
+  font-size: 15px; padding: 30px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+</style>
+</head>
+<body>
+<div class="feed" id="feed"></div>
+<div class="toast" id="toast"></div>
+<div class="hint">↑ ↓ للتنقل • L إعجاب • S حفظ • C نسخ</div>
+
+<script>
+const feed = document.getElementById('feed');
+const toastEl = document.getElementById('toast');
+
+const state = {
+  saved: new Set(),
+  liked: new Set(),
+  feedItems: [],
+  loading: false,
+  exhausted: false,
+  emptyBatches: 0
+};
+
+// ---------- Utilities ----------
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+async function api(path, opts = {}) {
+  try {
+    const r = await fetch(path, opts);
+    return await r.json();
+  } catch { return { success: false }; }
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => (
+    { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
+  ));
+}
+
+function updateCounts() {
+  const lc = document.getElementById('liked-count');
+  const sc = document.getElementById('saved-count');
+  if (lc) lc.textContent = state.liked.size;
+  if (sc) sc.textContent = state.saved.size;
+}
+
+// ---------- Bootstrap data ----------
+async function loadUserData() {
+  const [s, l] = await Promise.all([api('/api/saved'), api('/api/liked')]);
+  if (s.items) s.items.forEach(it => state.saved.add(it.url));
+  if (l.items) l.items.forEach(it => state.liked.add(it.url));
+}
+
+// ---------- Slide builder ----------
+function appendSlide(item) {
+  const slide = document.createElement('section');
+  slide.className = 'slide';
+  slide.dataset.url = item.url;
+
+  const isLiked = state.liked.has(item.url);
+  const isSaved = state.saved.has(item.url);
+  const catLabel = (item.category || 'random').replace(/_/g, ' ');
+
+  slide.innerHTML = `
+    <img class="media" loading="lazy" src="${esc(item.url)}" alt="">
+    <div class="halo"></div>
+    <div class="top-bar">
+      <span class="badge">#${esc(catLabel)}</span>
+      <div class="stats">
+        <span>❤️ <span class="liked-count">${state.liked.size}</span></span>
+        <span>🔖 <span class="saved-count">${state.saved.size}</span></span>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="act like ${isLiked ? 'liked' : ''}" title="إعجاب">${isLiked ? '❤️' : '🤍'}</button>
+      <button class="act save ${isSaved ? 'saved' : ''}" title="حفظ">${isSaved ? '🔖' : '📑'}</button>
+      <button class="act copy" title="نسخ الرابط">🔗</button>
+    </div>
+    <div class="meta">
+      <div class="title">${esc(catLabel)}</div>
+      <div class="sub">${esc(item.type)} • مصدر: ${esc(item.source || 'primary')}</div>
+      <div class="credit">@FF3_B | @KMF1231</div>
+    </div>
+  `;
+
+  const img = slide.querySelector('.media');
+  img.addEventListener('load', () => img.classList.add('loaded'));
+  img.addEventListener('error', () => {
+    img.style.display = 'none';
+    slide.style.background = 'radial-gradient(circle, #2a1a3a, #0a0a15)';
+    showToast('تعذّر تحميل الصورة');
+  });
+
+  const likeBtn = slide.querySelector('.like');
+  likeBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const r = await api('/api/like', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(item)
+    });
+    if (!r.success) return;
+    if (r.liked) {
+      state.liked.add(item.url);
+      likeBtn.classList.add('liked');
+      likeBtn.textContent = '❤️';
+      showToast('أُضيف إلى المفضلة ❤️');
+    } else {
+      state.liked.delete(item.url);
+      likeBtn.classList.remove('liked');
+      likeBtn.textContent = '🤍';
+      showToast('أُزيل من المفضلة');
+    }
+    likeBtn.classList.remove('pop'); void likeBtn.offsetWidth;
+    likeBtn.classList.add('pop');
+    updateCounts();
+  });
+
+  const saveBtn = slide.querySelector('.save');
+  saveBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const r = await api('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(item)
+    });
+    if (!r.success) return;
+    state.saved.add(item.url);
+    saveBtn.classList.add('saved');
+    saveBtn.textContent = '🔖';
+    saveBtn.classList.remove('pop'); void saveBtn.offsetWidth;
+    saveBtn.classList.add('pop');
+    showToast(r.already ? 'محفوظ بالفعل 🔖' : 'تم الحفظ 🔖');
+    updateCounts();
+  });
+
+  const copyBtn = slide.querySelector('.copy');
+  copyBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(item.url);
+      showToast('تم نسخ الرابط 🔗');
+    } catch { showToast('فشل النسخ'); }
+  });
+
+  feed.appendChild(slide);
+}
+
+// ---------- Feed loader ----------
+async function fetchBatch(n = 5) {
+  if (state.loading || state.exhausted) return;
+  state.loading = true;
+  try {
+    const res = await api(`/api/feed?n=${n}`);
+    if (res.items && res.items.length) {
+      res.items.forEach(item => {
+        if (!state.feedItems.some(f => f.url === item.url)) {
+          state.feedItems.push(item);
+          appendSlide(item);
+        }
+      });
+      state.emptyBatches = 0;
+    } else {
+      state.emptyBatches++;
+      if (state.emptyBatches >= 3) {
+        state.exhausted = true;
+        showExhausted();
+      }
+    }
+  } finally {
+    state.loading = false;
+  }
+}
+
+function showExhausted() {
+  if (document.getElementById('end-slide')) return;
+  const end = document.createElement('section');
+  end.className = 'slide';
+  end.id = 'end-slide';
+  end.innerHTML = '<div class="empty"><div>🚫 لا توجد صور إضافية الآن</div><div style="font-size:12px">أعد تحميل الصفحة للمزيد</div></div>';
+  feed.appendChild(end);
+}
+
+// ---------- Infinite scroll (prefetch near end) ----------
+const observed = new WeakSet();
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    const idx = state.feedItems.findIndex(f => f.url === entry.target.dataset.url);
+    if (idx >= state.feedItems.length - 3) fetchBatch(5);
+  });
+}, { threshold: 0.5 });
+
+function observeAll() {
+  document.querySelectorAll('.slide').forEach(s => {
+    if (!observed.has(s)) { observed.add(s); observer.observe(s); }
+  });
+}
+
+// ---------- Keyboard navigation ----------
+document.addEventListener('keydown', (e) => {
+  const slides = [...document.querySelectorAll('.slide')];
+  if (!slides.length) return;
+  const idx = Math.round(feed.scrollTop / window.innerHeight);
+  const current = slides[idx];
+
+  if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+    e.preventDefault();
+    slides[Math.min(idx + 1, slides.length - 1)]?.scrollIntoView({ behavior: 'smooth' });
+  } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+    e.preventDefault();
+    slides[Math.max(idx - 1, 0)]?.scrollIntoView({ behavior: 'smooth' });
+  } else if ((e.key === 'l' || e.key === 'L') && current) {
+    current.querySelector('.like')?.click();
+  } else if ((e.key === 's' || e.key === 'S') && current) {
+    current.querySelector('.save')?.click();
+  } else if ((e.key === 'c' || e.key === 'C') && current) {
+    current.querySelector('.copy')?.click();
+  }
+});
+
+// ---------- Preload next 2 slides for smoothness ----------
+let lastIdx = -1;
+feed.addEventListener('scroll', () => {
+  const idx = Math.round(feed.scrollTop / window.innerHeight);
+  if (idx === lastIdx) return;
+  lastIdx = idx;
+  const slides = document.querySelectorAll('.slide');
+  for (let i = idx + 1; i <= idx + 2 && i < slides.length; i++) {
+    const img = slides[i]?.querySelector('.media');
+    if (img) img.loading = 'eager';
+  }
+}, { passive: true });
+
+// ---------- Init ----------
+(async function init() {
+  const loader = document.createElement('section');
+  loader.className = 'slide loading-slide';
+  loader.innerHTML = '<div class="spinner"></div><div>جارٍ تحميل الصور…</div>';
+  feed.appendChild(loader);
+
+  await loadUserData();
+  await fetchBatch(5);
+  loader.remove();
+  observeAll();
+
+  const mo = new MutationObserver(observeAll);
+  mo.observe(feed, { childList: true });
+})();
+</script>
+</body>
+</html>

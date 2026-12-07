@@ -1,15 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FOX CLOCK</title>
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto+Mono:wght@700&display=swap" rel="stylesheet">
 
 <style>
 * {
@@ -29,14 +24,16 @@ html, body {
 }
 
 #time {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
 
-    font-family: "Orbitron", sans-serif;
-    font-size: clamp(45px, 13vw, 120px);
+    width: 100%;
+    text-align: center;
+
+    font-family: Arial, sans-serif;
+    font-size: 13vw;
     font-weight: 900;
     letter-spacing: 3px;
     font-variant-numeric: tabular-nums;
@@ -45,20 +42,24 @@ html, body {
     pointer-events: none;
 }
 
+@media (max-width: 346px) {
+    #time { font-size: 45px; }
+}
+
+@media (min-width: 923px) {
+    #time { font-size: 120px; }
+}
+
 #marks {
-    position: fixed;
+    position: absolute;
     top: 15px;
     left: 18px;
 
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-
+    display: block;
     color: #fff;
-    font-family: "Roboto Mono", monospace;
+    font-family: monospace;
     font-size: 17px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-weight: bold;
 
     pointer-events: none;
 }
@@ -71,100 +72,129 @@ html, body {
 <div id="time">00:00:00</div>
 
 <script>
-const display = document.getElementById("time");
-const marks = document.getElementById("marks");
+var display = document.getElementById("time");
+var marks = document.getElementById("marks");
 
-let elapsed = 0;
-let startedAt = 0;
-let running = false;
+var elapsed = 0;
+var startedAt = 0;
+var running = false;
 
-let clickTimer = null;
-let longTimer = null;
-let ignoreClick = false;
+var clickTimer = null;
+var longTimer = null;
+var ignoreClick = false;
+var longPressed = false;
+
+function now() {
+    return new Date().getTime();
+}
 
 function getElapsed() {
-    return elapsed +
-        (running ? performance.now() - startedAt : 0);
+    return elapsed + (running ? now() - startedAt : 0);
 }
 
 function formatTime(ms) {
-    const total = Math.floor(ms / 1000);
+    var total = Math.floor(ms / 1000);
 
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
 
-    return [h, m, s]
-        .map(v => String(v).padStart(2, "0"))
-        .join(":");
+    return pad(h) + ":" + pad(m) + ":" + pad(s);
+}
+
+function pad(value) {
+    return value < 10 ? "0" + value : String(value);
 }
 
 function update() {
-    display.textContent = formatTime(getElapsed());
-    requestAnimationFrame(update);
+    display.innerHTML = formatTime(getElapsed());
+    window.setTimeout(update, 50);
 }
 
 function start() {
     if (running) return;
 
-    startedAt = performance.now();
+    startedAt = now();
     running = true;
 }
 
 function stop() {
     if (!running) return;
 
-    elapsed += performance.now() - startedAt;
+    elapsed += now() - startedAt;
     running = false;
 }
 
 function addMark() {
-    const mark = document.createElement("div");
-    mark.textContent = formatTime(getElapsed());
+    var mark = document.createElement("div");
+    mark.innerHTML = formatTime(getElapsed());
     marks.appendChild(mark);
 }
 
-document.addEventListener("pointerdown", e => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+function clearLong() {
+    if (longTimer !== null) {
+        clearTimeout(longTimer);
+        longTimer = null;
+    }
+}
 
-    ignoreClick = false;
+function beginPress() {
+    longPressed = false;
 
-    longTimer = setTimeout(() => {
+    clearLong();
+
+    longTimer = setTimeout(function() {
+        longPressed = true;
         ignoreClick = true;
         addMark();
     }, 600);
-});
-
-function clearLong() {
-    clearTimeout(longTimer);
 }
 
-document.addEventListener("pointerup", clearLong);
-document.addEventListener("pointercancel", clearLong);
+function endPress() {
+    clearLong();
+}
 
-document.addEventListener("contextmenu", e => {
+document.addEventListener("mousedown", function(e) {
+    if (e.button !== 0) return;
+    beginPress();
+});
+
+document.addEventListener("mouseup", endPress);
+document.addEventListener("mouseleave", endPress);
+
+document.addEventListener("touchstart", beginPress);
+document.addEventListener("touchend", endPress);
+document.addEventListener("touchcancel", endPress);
+
+document.addEventListener("contextmenu", function(e) {
     e.preventDefault();
 });
 
-document.addEventListener("click", () => {
+document.addEventListener("click", function() {
     if (ignoreClick) {
         ignoreClick = false;
         return;
     }
 
-    clearTimeout(clickTimer);
+    if (longPressed) return;
 
-    clickTimer = setTimeout(() => {
+    if (clickTimer !== null) {
+        clearTimeout(clickTimer);
+    }
+
+    clickTimer = setTimeout(function() {
         start();
         clickTimer = null;
     }, 260);
 });
 
-document.addEventListener("dblclick", e => {
+document.addEventListener("dblclick", function(e) {
     e.preventDefault();
 
-    clearTimeout(clickTimer);
-    clickTimer = null;
+    if (clickTimer !== null) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+    }
 
     stop();
 });

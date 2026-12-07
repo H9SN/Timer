@@ -202,5 +202,24 @@ document.addEventListener("dblclick", function(e) {
 update();
 </script>
 
+
+<script>
+(function() {
+    var _isFullscreen = false;
+    function toggle() {
+        if (window.pywebview && window.pywebview.api) {
+            window.pywebview.api.toggle_fullscreen().then(function(r) {
+                if (r) _isFullscreen = !!r.fullscreen;
+            });
+        }
+    }
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'F11') { e.preventDefault(); toggle(); }
+        else if (e.key === 'Escape' && _isFullscreen) {
+            e.preventDefault(); toggle();
+        }
+    });
+})();
+</script>
 </body>
 </html>

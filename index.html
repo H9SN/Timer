@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FOX CLOCK</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+
+#time {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+
+    width: 100%;
+    text-align: center;
+
+    font-family: Arial, sans-serif;
+    font-size: 13vw;
+    font-weight: 900;
+    letter-spacing: 3px;
+    font-variant-numeric: tabular-nums;
+
+    color: #fff;
+    pointer-events: none;
+}
+
+@media (max-width: 346px) {
+    #time { font-size: 45px; }
+}
+
+@media (min-width: 923px) {
+    #time { font-size: 120px; }
+}
+
+#marks {
+    position: absolute;
+    top: 15px;
+    left: 18px;
+
+    display: block;
+    color: #fff;
+    font-family: monospace;
+    font-size: 17px;
+    font-weight: bold;
+
+    pointer-events: none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="marks"></div>
+<div id="time">00:00:00</div>
+
+<script>
+var display = document.getElementById("time");
+var marks = document.getElementById("marks");
+
+var elapsed = 0;
+var startedAt = 0;
+var running = false;
+
+var clickTimer = null;
+var longTimer = null;
+var ignoreClick = false;
+var longPressed = false;
+
+function now() {
+    return new Date().getTime();
+}
+
+function getElapsed() {
+    return elapsed + (running ? now() - startedAt : 0);
+}
+
+function formatTime(ms) {
+    var total = Math.floor(ms / 1000);
+
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+
+    return pad(h) + ":" + pad(m) + ":" + pad(s);
+}
+
+function pad(value) {
+    return value < 10 ? "0" + value : String(value);
+}
+
+function update() {
+    display.innerHTML = formatTime(getElapsed());
+    window.setTimeout(update, 50);
+}
+
+function start() {
+    if (running) return;
+
+    startedAt = now();
+    running = true;
+}
+
+function stop() {
+    if (!running) return;
+
+    elapsed += now() - startedAt;
+    running = false;
+}
+
+function addMark() {
+    var mark = document.createElement("div");
+    mark.innerHTML = formatTime(getElapsed());
+    marks.appendChild(mark);
+}
+
+function clearLong() {
+    if (longTimer !== null) {
+        clearTimeout(longTimer);
+        longTimer = null;
+    }
+}
+
+function beginPress() {
+    longPressed = false;
+
+    clearLong();
+
+    longTimer = setTimeout(function() {
+        longPressed = true;
+        ignoreClick = true;
+        addMark();
+    }, 600);
+}
+
+function endPress() {
+    clearLong();
+}
+
+document.addEventListener("mousedown", function(e) {
+    if (e.button !== 0) return;
+    beginPress();
+});
+
+document.addEventListener("mouseup", endPress);
+document.addEventListener("mouseleave", endPress);
+
+document.addEventListener("touchstart", beginPress);
+document.addEventListener("touchend", endPress);
+document.addEventListener("touchcancel", endPress);
+
+document.addEventListener("contextmenu", function(e) {
+    e.preventDefault();
+});
+
+document.addEventListener("click", function() {
+    if (ignoreClick) {
+        ignoreClick = false;
+        return;
+    }
+
+    if (longPressed) return;
+
+    if (clickTimer !== null) {
+        clearTimeout(clickTimer);
+    }
+
+    clickTimer = setTimeout(function() {
+        start();
+        clickTimer = null;
+    }, 260);
+});
+
+document.addEventListener("dblclick", function(e) {
+    e.preventDefault();
+
+    if (clickTimer !== null) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+    }
+
+    stop();
+});
+
+update();
+</script>
+
+</body>
+</html>

@@ -1,108 +1,34 @@
-name: FOX HTML Builder
+name: Build Windows EXE
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: # يسمح بتشغيل البناء يدوياً من GitHub
 
 jobs:
   build:
-    runs-on: windows-2022
+    runs-on: windows-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    - name: Checkout code
+      uses: actions/checkout@v4
 
-      - name: Prepare website
-        shell: pwsh
-        run: |
-          if (!(Test-Path "site/index.html")) {
-            throw "index.html not found"
-          }
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
 
-          Compress-Archive -Path "site/*" -DestinationPath "site.zip" -Force
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pywebview pyinstaller
 
-      - name: Build EXE
-        shell: pwsh
-        run: |
-          @'
-          using System;
-          using System.IO;
-          using System.IO.Compression;
-          using System.Windows.Forms;
+    - name: Build EXE with PyInstaller
+      run: |
+        # يتم بناء app.py وتضمين ملف index.html داخل الحزمة
+        # الأمر --add-data "index.html;." يضمن نسخ الملف إلى جانب EXE
+        pyinstaller --onefile --windowed --name FOX_CLOCK --add-data "index.html;." app.py
 
-          class FoxApp : Form {
-              WebBrowser browser;
-
-              FoxApp() {
-                  Text = "FOX";
-                  Width = 1100;
-                  Height = 750;
-
-                  browser = new WebBrowser();
-                  browser.Dock = DockStyle.Fill;
-                  browser.ScriptErrorsSuppressed = true;
-                  Controls.Add(browser);
-
-                  string dir = Path.Combine(
-                      Path.GetTempPath(),
-                      "FOX_" + Guid.NewGuid().ToString("N")
-                  );
-
-                  Directory.CreateDirectory(dir);
-
-                  string zip = Path.Combine(dir, "site.zip");
-                  File.WriteAllBytes(
-                      zip,
-                      Properties.Resources.site
-                  );
-
-                  string site = Path.Combine(dir, "site");
-                  Directory.CreateDirectory(site);
-
-                  ZipFile.ExtractToDirectory(zip, site);
-                  browser.Navigate(Path.Combine(site, "index.html"));
-              }
-
-              [STAThread]
-              static void Main() {
-                  Application.EnableVisualStyles();
-                  Application.Run(new FoxApp());
-              }
-          }
-          '@ | Set-Content FoxApp.cs
-
-          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-
-          if (!(Test-Path $csc)) {
-            throw "C# compiler not found"
-          }
-
-          $source = Get-Content FoxApp.cs -Raw
-          $source = $source.Replace(
-            "Properties.Resources.site",
-            "GetSite()"
-          )
-
-          $source = $source.Replace(
-            "class FoxApp : Form {",
-            "class FoxApp : Form { static byte[] GetSite() { using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(`"site.zip`")) using (var m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); } }"
-          )
-
-          Set-Content FoxApp.cs $source
-
-          & $csc /nologo /target:winexe /out:FOX.exe `
-            /resource:site.zip,site.zip `
-            /reference:System.Windows.Forms.dll `
-            /reference:System.Drawing.dll `
-            /reference:System.IO.Compression.dll `
-            /reference:System.IO.Compression.FileSystem.dll `
-            FoxApp.cs
-
-          if (!(Test-Path FOX.exe)) {
-            throw "EXE build failed"
-          }
-
-      - name: Upload EXE
-        uses: actions/upload-artifact@v4
-        with:
-          name: FOX-EXE
-          path: FOX.exe
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: FOX_CLOCK-EXE
+        path: dist/FOX_CLOCK.exe
